@@ -212,8 +212,10 @@ function runPy(config, argv, timeoutMs = 60000) {
   return new Promise((resolve) => {
     const moduleName = argv[0] === 'board'
       ? 'pdd_workbench.engine.pdd_board'
-      : 'pdd_workbench.engine.cs_client'
-    const args = argv[0] === 'board' ? [] : argv
+      : argv[0] === 'shop_scan'
+        ? 'pdd_workbench.engine.cs_shop_scan'
+        : 'pdd_workbench.engine.cs_client'
+    const args = ['board', 'shop_scan'].includes(argv[0]) ? [] : argv
     const child = spawn(config.pythonPath || 'python',
       ['-m', moduleName, ...args],
       { cwd: config.projectDir, windowsHide: true,
@@ -235,14 +237,27 @@ function runPy(config, argv, timeoutMs = 60000) {
 
 // ---------------------------------------------------------------- 插件
 
+const SYSTEM_RE = /服务用语|了解更多|机器人|快捷回复|请输入|点击左侧|窗口最大化|商品推荐|查询消费者|发送$|^发送/
+function pickBuyerMessage(msgs) {
+  for (let i = msgs.length - 1; i >= 0; i -= 1) {
+    const m = msgs[i]
+    if (Number(m.x || 0) >= 620) continue
+    const t = String(m.text || '').trim()
+    if (t.length < 2 || SYSTEM_RE.test(t)) continue
+    return t
+  }
+  return ''
+}
+
 async function autoOnce(config) {
   const cfg = loadAuto(config)
   if (!cfg.enabled) return
   const read = await runPy(config, ['read'], 110000)
   if (!read || !read.ok) return
   const msgs = read.messages || []
-  const question = String((msgs[msgs.length - 1] || {}).text || '').trim()
+  const question = pickBuyerMessage(msgs)
   if (!question) return
+  if (/将窗口最大化|请点击左侧会话|暂无会话|无相关订单|近90天无相关订单/.test(question)) return
   const last = cfg.last || {}
   if (last.question === question) return
 
@@ -502,7 +517,7 @@ export function apply(ctx, rawConfig) {
         read = await runPy(config, ['read'], 110000)
         if (!read || !read.ok) return { ok: false, error: '读取客服窗口失败', detail: read }
         const msgs = read.messages || []
-        question = String((msgs[msgs.length - 1] || {}).text || '').trim()
+        question = pickBuyerMessage(msgs)
         if (!productId) {
           const allText = msgs.map((m) => m.text || '').join('\n')
           const m = allText.match(/商品ID[:：]?\s*(\d{6,})/) || allText.match(/\b(\d{12,})\b/)
@@ -510,6 +525,9 @@ export function apply(ctx, rawConfig) {
         }
       }
       if (!question) return { ok: false, error: '没有读到买家问题' }
+      if (/将窗口最大化|请点击左侧会话|暂无会话|无相关订单|近90天无相关订单/.test(question)) {
+        return { ok: false, error: '当前没有打开买家会话：请在左侧会话列表点击一个买家，再试' }
+      }
 
       let product = null
       if (catalog.ok && (productId || question)) {
@@ -559,6 +577,17 @@ export function apply(ctx, rawConfig) {
         source: '商品映射表.json → 1688 货源',
         note: cfg.autoSend ? (blocked ? '意图敏感，仅建议不自动发送' : 'autoSend 已开启') : '仅生成建议，未发送',
       })
+    },
+  })
+
+  reg({
+    name: 'cs_shop_scan',
+    description: '多店铺扫描（只读）：依次切换拼多多工作台各店铺页签，返回每个店铺最后一条买家消息、超时提醒，不回复。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+    timeoutMs: 180000,
+    async execute() {
+      return await runPy(config, ['shop_scan'], 170000)
     },
   })
 
