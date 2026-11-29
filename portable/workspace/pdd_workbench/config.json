@@ -1,0 +1,69 @@
+{
+  "shop": {
+    "name": "神思喵袜铺",
+    "pdd_mall_id": "",
+    "yitao_shop_code": "126127434",
+    "yitao_app_key": "9018264"
+  },
+  "http": {
+    "min_interval_sec": 3.0,
+    "max_pages_per_session": 40,
+    "timeout_sec": 25,
+    "retries": 2,
+    "cookie_file": "data/cookies/1688.json"
+  },
+  "pdd_client": {
+    "window_title": "拼多多工作台",
+    "ref_width": 1271,
+    "ref_height": 1372,
+    "detail_load_timeout_sec": 20
+  },
+  "reconcile": {
+    "amount_tolerance": 0.02,
+    "pending_statuses": [
+      "等待买家退货",
+      "买家已退货，待商家处理"
+    ],
+    "pending_types": [
+      "退款",
+      "退货退款"
+    ]
+  },
+  "select": {
+    "min_margin_rate": 30.0,
+    "target_margin_rate": 30.0,
+    "pdd_commission_rate": 0.006,
+    "weights": {
+      "sales": 0.3,
+      "repeat": 0.2,
+      "quality": 0.2,
+      "margin": 0.25,
+      "freight": 0.05
+    }
+  },
+  "distribute": {
+    "title_max_len": 60,
+    "price_factor": 1.45,
+    "min_profit_yuan": 3.0,
+    "default_stock": 200,
+    "default_freight": 2.8
+  },
+  "auto_refund": {
+    "enabled": false,
+    "max_amount": 10.0,
+    "daily_cap_yuan": 100.0,
+    "daily_cap_count": 20,
+    "allowed_types": [
+      "退款",
+      "未发货退款"
+    ],
+    "forbidden_statuses": [
+      "买家已退货，待商家处理",
+      "退货退款"
+    ]
+  },
+  "submit": {
+    "desc_template": "买家在拼多多申请{kind}。本单为1688代发，现申请退货退款，退回物流：{courier}{tracking}。",
+    "desc_enabled": true
+  }
+}

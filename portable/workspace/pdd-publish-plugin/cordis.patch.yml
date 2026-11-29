@@ -1,0 +1,7 @@
+- insert:
+    - id: pdd-publish
+      name: '@local/pdd-publish'
+      config:
+        workspace: 'C:\Users\z1137\Desktop\qq pdd work'
+        pythonPath: 'C:\Users\z1137\AppData\Local\Programs\Python\Python310\python.exe'
+        timeoutMs: 300000

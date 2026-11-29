@@ -1,0 +1,19 @@
+- insert:
+    - id: wechat-channel
+      name: '@local/wechat-channel'
+      config:
+        # 必须包含 pdd_workbench 包的那一层（即工作区根目录）
+        projectDir: 'C:\Users\z1137\Documents\deepseek-harness\default-workspace'
+        pythonPath: 'python'
+        target: 'God of Cat'
+        routes:
+          - prefix: '看板'
+            sessionId: 'session-ba24b486-ef90-4c73-a253-d8c959bdabf6'
+          - prefix: '袜铺'
+            sessionId: 'session-5c53af06-350d-4249-bc4b-13016fc6bc4a'
+          - prefix: '神秘小屋'
+            sessionId: 'session-6bbfaacf-762a-42ac-b983-4cbfdec23603'
+          - prefix: '专利'
+            sessionId: 'session-ee454ff7-d949-4178-a98e-eaaede5b77c2'
+        pollIntervalSec: 6
+        routePath: '/wechat-channel'

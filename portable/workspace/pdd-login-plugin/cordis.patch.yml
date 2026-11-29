@@ -1,0 +1,9 @@
+- insert:
+    - id: pdd-login
+      name: '@local/pdd-login'
+      config:
+        projectDir: 'C:\Users\z1137\Documents\deepseek-harness\default-workspace'
+        pythonPath: 'python'
+        port: 9600
+        target: 'God of Cat'
+        timeoutSec: 240

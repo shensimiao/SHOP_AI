@@ -1,0 +1,36 @@
+# 业务数据与密钥（绝不入库）
+data/
+!data/.gitkeep
+output/
+dist/
+*.db
+*.zip
+*.exe
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+
+# 临时文件
+_*.py
+_*.png
+_*.jpg
+_*.json
+!output/.gitkeep
+
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 编辑器/系统
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+_1688caigou*/

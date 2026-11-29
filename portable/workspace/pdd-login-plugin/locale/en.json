@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "title": "PDD QR login",
+    "description": "Open the Pinduoduo merchant console, send a complete, decodable login QR to WeChat, and save the session after scanning."
+  },
+  "tool": {
+    "pdd_qr_login": "Pinduoduo QR login"
+  }
+}

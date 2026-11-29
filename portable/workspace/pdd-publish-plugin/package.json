@@ -1,0 +1,11 @@
+{
+  "name": "@local/pdd-publish",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "拼多多新商品发布插件：调类目、填标题/价格、选 800×800 素材图、提交上架",
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "cordis.patch.yml"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "dependencies": {}
+}

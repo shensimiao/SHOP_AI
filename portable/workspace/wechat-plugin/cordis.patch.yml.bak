@@ -1,0 +1,11 @@
+- insert:
+    - id: wechat-channel
+      name: '@local/wechat-channel'
+      config:
+        # 必须包含 pdd_workbench 包的那一层（即工作区根目录）
+        projectDir: 'C:\Users\z1137\Documents\deepseek-harness\default-workspace'
+        pythonPath: 'python'
+        target: 'God of Cat'
+        prefix: '袜铺'
+        pollIntervalSec: 6
+        routePath: '/wechat-channel'

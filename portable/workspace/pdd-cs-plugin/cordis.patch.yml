@@ -1,0 +1,7 @@
+- insert:
+    - id: pdd-cs
+      name: '@local/pdd-cs'
+      config:
+        # 工作区：商品映射表/话术库都在这里
+        workspace: 'C:\Users\z1137\Desktop\sw pdd work'
+        routePath: '/pdd-cs/data'

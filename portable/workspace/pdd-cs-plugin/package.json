@@ -1,0 +1,24 @@
+{
+  "name": "@local/pdd-cs",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "多平台客服插件（第一阶段：拼多多商家客服），商品详情来自工作区数据，含店铺实时看板",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+- insert:
+    - id: pdd-aftersale-sync
+      name: '@local/pdd-aftersale-sync'
+      config:
+        # 必须包含 pdd_workbench 包的那一层（即工作区根目录）
+        projectDir: 'C:\Users\z1137\Documents\deepseek-harness\default-workspace'
+        pythonPath: 'python'
+        routePath: '/pdd-aftersale/data'
+        timeoutMs: 90000

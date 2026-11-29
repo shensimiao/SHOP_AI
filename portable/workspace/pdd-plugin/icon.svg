@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="售后对账同步">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#E64A19"/>
+  <path d="M18 22h20l-5-5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M46 42H26l5 5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 22v8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M26 42v-8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="3.2" fill="#fff"/>
+</svg>
