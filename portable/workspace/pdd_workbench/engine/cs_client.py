@@ -141,10 +141,49 @@ def send(text: str, *, dry_run: bool = False, use_button: bool = False) -> dict:
     return {"ok": True, "sent": text}
 
 
+def shop_tabs() -> list[dict]:
+    hwnd = window()
+    if not hwnd:
+        return []
+    bl = blocks(grab(hwnd))
+    tabs = []
+    for b in bl:
+        t = (b.get("text") or "").strip()
+        if b["y"] < 50 and "神思喵" in t:
+            tabs.append({"name": t, "raw": t, "x": b["x"] + b["w"] / 2, "y": 18})
+    return tabs
+
+
+def switch_shop(name: str) -> dict:
+    """切换到指定店铺页签并读取当前会话。"""
+    hwnd = window()
+    if not hwnd:
+        return {"ok": False, "error": "未找到拼多多工作台窗口"}
+    u32.ShowWindow(hwnd, 9)
+    u32.SetForegroundWindow(hwnd)
+    time.sleep(0.5)
+    tabs = shop_tabs()
+    if not tabs:
+        return {"ok": False, "error": "未识别到店铺页签"}
+    hit = next((t for t in tabs if name and name in t["name"]), None)
+    if not hit:
+        hit = next((t for t in tabs if t["name"] in name), None)
+    if not hit:
+        return {"ok": False, "error": f"未找到店铺页签: {name}", "tabs": [t["name"] for t in tabs]}
+    ox, oy, _w, _h = S.window_rect(hwnd)
+    _click(int(ox + hit["x"]), int(oy + hit["y"]), settle=0.5)
+    time.sleep(1.5)
+    data = read()
+    data["shop"] = hit["name"]
+    return data
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "read"
     if cmd == "read":
         print(json.dumps(read(), ensure_ascii=False))
+    elif cmd == "switch_shop":
+        print(json.dumps(switch_shop(sys.argv[2]), ensure_ascii=False))
     elif cmd == "send":
         text = sys.argv[2]
         dry = "--dry-run" in sys.argv

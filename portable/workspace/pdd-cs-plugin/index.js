@@ -116,6 +116,8 @@ const AUTO_DEFAULTS = {
   autoSend: false,
   cooldownMs: 8000,
   blockedIntents: ['refund', 'return', 'invoice'],
+  shops: [],
+  seen: {},
   last: null,
 }
 
@@ -252,47 +254,52 @@ function pickBuyerMessage(msgs) {
 async function autoOnce(config) {
   const cfg = loadAuto(config)
   if (!cfg.enabled) return
-  const read = await runPy(config, ['read'], 110000)
-  if (!read || !read.ok) return
-  const msgs = read.messages || []
-  const question = pickBuyerMessage(msgs)
-  if (!question) return
-  if (/将窗口最大化|请点击左侧会话|暂无会话|无相关订单|近90天无相关订单/.test(question)) return
-  const last = cfg.last || {}
-  if (last.question === question) return
-
+  const shops = Array.isArray(cfg.shops) && cfg.shops.length ? cfg.shops : ['']
+  const seen = cfg.seen || {}
   const catalog = loadCatalog(config)
   const scripts = loadScripts(config)
-  let productId = ''
-  const allText = msgs.map((m) => m.text || '').join('\n')
-  const m = allText.match(/商品ID[:：]?\s*(\d{6,})/) || allText.match(/\b(\d{12,})\b/)
-  if (m) productId = m[1]
-
-  let product = null
-  if (catalog.ok) {
-    let hit = productId ? findGoods(catalog.rows, productId)[0] : null
-    if (!hit) {
-      hit = catalog.rows.find((r) => {
-        const t = String(r.pdd_title || r.offer_title || '')
-        return t && question.includes(t.slice(0, Math.min(8, t.length)))
-      })
+  for (const shop of shops) {
+    const read = shop
+      ? await runPy(config, ['switch_shop', shop], 110000)
+      : await runPy(config, ['read'], 110000)
+    if (!read || !read.ok) continue
+    const msgs = read.messages || []
+    const question = pickBuyerMessage(msgs)
+    if (!question) continue
+    if (/将窗口最大化|请点击左侧会话|暂无会话|无相关订单|近90天无相关订单/.test(question)) continue
+    const key = shop || read.shop || 'current'
+    if (seen[key] === question) continue
+    let productId = ''
+    const allText = msgs.map((m) => m.text || '').join('\n')
+    const m = allText.match(/商品ID[:：]?\s*(\d{6,})/) || allText.match(/\b(\d{12,})\b/)
+    if (m) productId = m[1]
+    let product = null
+    if (catalog.ok) {
+      let hit = productId ? findGoods(catalog.rows, productId)[0] : null
+      if (!hit) {
+        hit = catalog.rows.find((r) => {
+          const t = String(r.pdd_title || r.offer_title || '')
+          return t && question.includes(t.slice(0, Math.min(8, t.length)))
+        })
+      }
+      if (hit) product = { ...summarize(hit), offer_title: hit.offer_title,
+        offer_stock: hit.offer_stock, offer_price: hit.offer_price }
     }
-    if (hit) product = { ...summarize(hit), offer_title: hit.offer_title,
-      offer_stock: hit.offer_stock, offer_price: hit.offer_price }
+    const intent = detectIntent(scripts.data, question)
+    const blocked = !intent || (cfg.blockedIntents || []).includes(intent.key)
+      || /退款|退货|换货|地址|投诉|差评|发票/.test(question)
+    const vars = { ...(intent?.placeholders || {}) }
+    if (product) Object.assign(vars, productVars(product))
+    const reply = intent ? fill(intent.reply, vars) : fill(scripts.data.fallback || '', vars)
+    let sent = false
+    if (cfg.autoSend && !blocked) {
+      const r = await runPy(config, ['send', reply], 110000)
+      sent = !!(r && r.ok)
+    }
+    seen[key] = question
+    cfg.last = { shop: key, question, reply, sent, at: Date.now() }
   }
-  const intent = detectIntent(scripts.data, question)
-  const blocked = !intent || (cfg.blockedIntents || []).includes(intent.key)
-    || /退款|退货|换货|地址|投诉|差评|发票/.test(question)
-  const vars = { ...(intent?.placeholders || {}) }
-  if (product) Object.assign(vars, productVars(product))
-  const reply = intent ? fill(intent.reply, vars) : fill(scripts.data.fallback || '', vars)
-
-  let sent = false
-  if (cfg.autoSend && !blocked) {
-    const r = await runPy(config, ['send', reply], 110000)
-    sent = !!(r && r.ok)
-  }
-  cfg.last = { question, reply, sent, at: Date.now() }
+  cfg.seen = seen
   saveAuto(config, cfg)
 }
 
@@ -473,6 +480,7 @@ export function apply(ctx, rawConfig) {
         enabled: { type: 'boolean', description: '开启/关闭自动回复' },
         autoSend: { type: 'boolean', description: '是否允许直接发送（默认 false）' },
         blockedIntents: { type: 'array', items: { type: 'string' }, description: '禁止自动发送的意图 key' },
+        shops: { type: 'array', items: { type: 'string' }, description: '多店铺自动回复的店铺页签名列表' },
       },
       additionalProperties: false,
     },
@@ -482,8 +490,10 @@ export function apply(ctx, rawConfig) {
       if (typeof args.enabled === 'boolean') cfg.enabled = args.enabled
       if (typeof args.autoSend === 'boolean') cfg.autoSend = args.autoSend
       if (Array.isArray(args.blockedIntents)) cfg.blockedIntents = args.blockedIntents
+      if (Array.isArray(args.shops)) cfg.shops = args.shops
       const saved = saveAuto(config, cfg)
-      return { ok: true, saved, enabled: !!cfg.enabled, autoSend: !!cfg.autoSend, blockedIntents: cfg.blockedIntents }
+      return { ok: true, saved, enabled: !!cfg.enabled, autoSend: !!cfg.autoSend,
+        blockedIntents: cfg.blockedIntents, shops: cfg.shops }
     },
   })
 
