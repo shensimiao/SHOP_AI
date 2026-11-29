@@ -352,6 +352,7 @@ export function apply(ctx, rawConfig) {
   const tools = ctx.get('tools')
   if (!tools) return
   const json = (value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+  const clean = (value) => JSON.parse(JSON.stringify(value))
 
   const reg = (def) => ctx.effect(() => tools.register(def))
 
@@ -533,7 +534,7 @@ export function apply(ctx, rawConfig) {
       const hash = createHash('sha1').update(question + '|' + (product?.goods_id || '')).digest('hex').slice(0, 12)
       const last = cfg.last || {}
       if (last.hash === hash && Date.now() - Number(last.at || 0) < Number(cfg.cooldownMs || 8000)) {
-        return { ok: true, duplicate: true, reply, product, intent: intent?.key || 'fallback', sent: false }
+        return clean({ ok: true, duplicate: true, reply, product, intent: intent?.key || 'fallback', sent: false })
       }
 
       const wantSend = !!args.send && !!cfg.autoSend && !blocked
@@ -546,7 +547,7 @@ export function apply(ctx, rawConfig) {
       cfg.last = { hash, at: Date.now(), reply, sent, question: question.slice(0, 120) }
       saveAuto(config, cfg)
 
-      return {
+      return clean({
         ok: true,
         reply,
         intent: intent?.key || 'fallback',
@@ -557,7 +558,7 @@ export function apply(ctx, rawConfig) {
         question,
         source: '商品映射表.json → 1688 货源',
         note: cfg.autoSend ? (blocked ? '意图敏感，仅建议不自动发送' : 'autoSend 已开启') : '仅生成建议，未发送',
-      }
+      })
     },
   })
 
