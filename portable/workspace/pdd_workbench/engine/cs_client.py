@@ -59,7 +59,18 @@ def chat_messages(bl: list[dict]) -> list[dict]:
 
 
 def read() -> dict:
-    img = grab()
+    hwnd = window()
+    if not hwnd:
+        return {"ok": False, "error": "未找到「拼多多工作台」窗口，请先打开工作台并停在客服聊天页"}
+    u32.ShowWindow(hwnd, 9)
+    u32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002)  # HWND_TOPMOST
+    u32.SetForegroundWindow(hwnd)
+    time.sleep(0.8)
+    if u32.GetForegroundWindow() != hwnd:
+        u32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x0001 | 0x0002)
+        return {"ok": False, "error": "拼多多工作台未能置于前台（可能被其它窗口遮挡），请手动切到工作台客服聊天页再试"}
+    img = grab(hwnd)
+    u32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x0001 | 0x0002)  # HWND_NOTOPMOST
     bl = blocks(img)
     msgs = chat_messages(bl)
     return {"ok": True, "window": img.size, "blocks": len(bl),
