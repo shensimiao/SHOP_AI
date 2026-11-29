@@ -109,7 +109,23 @@ python server.py
 | `dsh-memory-evolve` | github:csyangwen/dsh-memory-evolve |
 | `dshmarket` | ^1.73.15 |
 
-## 九、插件清单
+## 九、客服自动回复（商品信息来自 1688 映射）
+
+迁移后先生成映射表：
+
+```powershell
+python tools\build_cs_mapping.py
+```
+
+输出 `output\商品映射表.json`（PDD 商品ID → 1688 offer → 标题/价格/库存）。
+
+插件 `@local/pdd-cs` 提供：
+
+- `cs_auto_config`：`{enabled:true, autoSend:false}` 开启/关闭自动回复与自动发送；
+- `cs_auto_reply`：读取会话最后一条消息或传入 `question`，按映射表找 1688 货源，用话术库生成回复；
+- 退款/退货/地址/投诉/发票等意图只生成建议，不自动发送；同一问题 8 秒内不重复。
+
+## 十、插件清单
 
 | 包名 | 目录 | 作用 |
 | --- | --- | --- |

@@ -1,9 +1,9 @@
 {
   "name": "@local/pdd-cs",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "多平台客服插件（第一阶段：拼多多商家客服），商品详情来自工作区数据，含店铺实时看板",
+  "description": "多平台客服插件：商品信息来自映射的 1688 商品，支持话术库自动回复、开关/自动发送、店铺实时看板",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js"

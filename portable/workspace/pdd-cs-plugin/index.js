@@ -12,6 +12,7 @@
  *   cs_scripts  查看话术库
  */
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -110,6 +111,53 @@ function loadScripts(config) {
   return { file, data: DEFAULT_SCRIPTS, created: true }
 }
 
+const AUTO_DEFAULTS = {
+  enabled: false,
+  autoSend: false,
+  cooldownMs: 8000,
+  blockedIntents: ['refund', 'return', 'invoice'],
+  last: null,
+}
+
+function autoFile(config) {
+  return path.join(config.workspace, 'data', '自动回复配置.json')
+}
+
+function loadAuto(config) {
+  const data = readJson(autoFile(config), null)
+  return { ...AUTO_DEFAULTS, ...(data || {}), blockedIntents: (data && data.blockedIntents) || AUTO_DEFAULTS.blockedIntents }
+}
+
+function saveAuto(config, data) {
+  const file = autoFile(config)
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8')
+    return true
+  } catch {
+    return false
+  }
+}
+
+function productVars(row) {
+  const title = `${row.offer_title || ''} ${row.pdd_title || ''}`
+  const material = title.includes('马油') ? '马油/油亮面料'
+    : title.includes('包芯丝') ? '包芯丝'
+      : title.includes('天鹅绒') ? '天鹅绒'
+        : title.includes('棉') ? '棉质'
+          : '弹力面料'
+  const thickness = /加绒|加厚|保暖/.test(title) ? '加绒加厚款'
+    : /薄|夏|超薄|冰丝/.test(title) ? '薄款'
+      : '常规厚度'
+  return {
+    price: row.offer_price ? `¥${row.offer_price}` : '见商品页',
+    material,
+    thickness,
+    stock: row.offer_stock != null ? String(row.offer_stock) : '',
+    offer_title: row.offer_title || row.pdd_title || '',
+  }
+}
+
 function priceRange(row) {
   const prices = (row.pdd_skus || []).map((s) => Number(s.price)).filter((n) => n > 0)
   if (!prices.length) return ''
@@ -187,6 +235,52 @@ function runPy(config, argv, timeoutMs = 60000) {
 
 // ---------------------------------------------------------------- 插件
 
+async function autoOnce(config) {
+  const cfg = loadAuto(config)
+  if (!cfg.enabled) return
+  const read = await runPy(config, ['read'], 110000)
+  if (!read || !read.ok) return
+  const msgs = read.messages || []
+  const question = String((msgs[msgs.length - 1] || {}).text || '').trim()
+  if (!question) return
+  const last = cfg.last || {}
+  if (last.question === question) return
+
+  const catalog = loadCatalog(config)
+  const scripts = loadScripts(config)
+  let productId = ''
+  const allText = msgs.map((m) => m.text || '').join('\n')
+  const m = allText.match(/商品ID[:：]?\s*(\d{6,})/) || allText.match(/\b(\d{12,})\b/)
+  if (m) productId = m[1]
+
+  let product = null
+  if (catalog.ok) {
+    let hit = productId ? findGoods(catalog.rows, productId)[0] : null
+    if (!hit) {
+      hit = catalog.rows.find((r) => {
+        const t = String(r.pdd_title || r.offer_title || '')
+        return t && question.includes(t.slice(0, Math.min(8, t.length)))
+      })
+    }
+    if (hit) product = { ...summarize(hit), offer_title: hit.offer_title,
+      offer_stock: hit.offer_stock, offer_price: hit.offer_price }
+  }
+  const intent = detectIntent(scripts.data, question)
+  const blocked = !intent || (cfg.blockedIntents || []).includes(intent.key)
+    || /退款|退货|换货|地址|投诉|差评|发票/.test(question)
+  const vars = { ...(intent?.placeholders || {}) }
+  if (product) Object.assign(vars, productVars(product))
+  const reply = intent ? fill(intent.reply, vars) : fill(scripts.data.fallback || '', vars)
+
+  let sent = false
+  if (cfg.autoSend && !blocked) {
+    const r = await runPy(config, ['send', reply], 110000)
+    sent = !!(r && r.ok)
+  }
+  cfg.last = { question, reply, sent, at: Date.now() }
+  saveAuto(config, cfg)
+}
+
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
 
@@ -222,6 +316,35 @@ export function apply(ctx, rawConfig) {
         const data = await runPy(config, ['board'], 60000)
         res.statusCode = data && data.ok ? 200 : 500
         res.end(JSON.stringify(data))
+      },
+    }),
+  )
+
+  // 自动回复配置：/pdd-cs/auto-reply?action=on|off|send-on|send-off
+  ctx.effect(() =>
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/pdd-cs/auto-reply',
+      handler: async (req, res) => {
+        const url = new URL(req.url || '/', 'http://localhost')
+        const action = url.searchParams.get('action') || ''
+        const cfg = loadAuto(config)
+        if (action === 'on') cfg.enabled = true
+        if (action === 'off') cfg.enabled = false
+        if (action === 'send-on') { cfg.enabled = true; cfg.autoSend = true }
+        if (action === 'send-off') cfg.autoSend = false
+        if (action) saveAuto(config, cfg)
+        const catalog = loadCatalog(config)
+        res.setHeader('content-type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({
+          ok: true,
+          enabled: !!cfg.enabled,
+          autoSend: !!cfg.autoSend,
+          cooldownMs: cfg.cooldownMs,
+          blockedIntents: cfg.blockedIntents,
+          last: cfg.last || null,
+          mapping_rows: catalog.ok ? (catalog.rows || []).length : 0,
+        }))
       },
     }),
   )
@@ -325,6 +448,120 @@ export function apply(ctx, rawConfig) {
   })
 
   reg({
+    name: 'cs_auto_config',
+    description:
+      '客服自动回复开关：enabled 控制是否生成自动回复，autoSend 控制是否直接发送。默认关闭自动发送，只生成建议。',
+    parameters: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean', description: '开启/关闭自动回复' },
+        autoSend: { type: 'boolean', description: '是否允许直接发送（默认 false）' },
+        blockedIntents: { type: 'array', items: { type: 'string' }, description: '禁止自动发送的意图 key' },
+      },
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+    async execute(args) {
+      const cfg = loadAuto(config)
+      if (typeof args.enabled === 'boolean') cfg.enabled = args.enabled
+      if (typeof args.autoSend === 'boolean') cfg.autoSend = args.autoSend
+      if (Array.isArray(args.blockedIntents)) cfg.blockedIntents = args.blockedIntents
+      const saved = saveAuto(config, cfg)
+      return { ok: true, saved, enabled: !!cfg.enabled, autoSend: !!cfg.autoSend, blockedIntents: cfg.blockedIntents }
+    },
+  })
+
+  reg({
+    name: 'cs_auto_reply',
+    description:
+      '客服自动回复（商品信息来自映射的 1688 商品）：读取当前会话最后一条买家消息（或传入 question），按 商品映射表.json 找到对应 1688 货源，用话术库生成回复；默认只返回建议，autoSend 开启且意图安全时才发送。',
+    parameters: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: '买家问题；不传则读取当前聊天窗口最后一条' },
+        productId: { type: 'string', description: '可选 PDD 商品ID / 1688 offerId' },
+        send: { type: 'boolean', description: '是否发送（仍需 autoSend 开启）' },
+        force: { type: 'boolean', description: '忽略 enabled 开关，仅生成建议' },
+      },
+      additionalProperties: false,
+    },
+    output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+    timeoutMs: 180000,
+    async execute(args) {
+      const cfg = loadAuto(config)
+      if (!cfg.enabled && !args.force) {
+        return { ok: false, disabled: true, hint: '自动回复未开启：先调用 cs_auto_config {enabled:true}，或传 force:true 只生成建议' }
+      }
+      const catalog = loadCatalog(config)
+      const scripts = loadScripts(config)
+      let question = String(args.question || '').trim()
+      let productId = String(args.productId || '').trim()
+      let read = null
+      if (!question) {
+        read = await runPy(config, ['read'], 110000)
+        if (!read || !read.ok) return { ok: false, error: '读取客服窗口失败', detail: read }
+        const msgs = read.messages || []
+        question = String((msgs[msgs.length - 1] || {}).text || '').trim()
+        if (!productId) {
+          const allText = msgs.map((m) => m.text || '').join('\n')
+          const m = allText.match(/商品ID[:：]?\s*(\d{6,})/) || allText.match(/\b(\d{12,})\b/)
+          if (m) productId = m[1]
+        }
+      }
+      if (!question) return { ok: false, error: '没有读到买家问题' }
+
+      let product = null
+      if (catalog.ok && (productId || question)) {
+        let hit = productId ? findGoods(catalog.rows, productId)[0] : null
+        if (!hit) {
+          hit = catalog.rows.find((r) => {
+            const t = String(r.pdd_title || r.offer_title || '')
+            return t && question.includes(t.slice(0, Math.min(8, t.length)))
+          })
+        }
+        if (hit) product = { ...summarize(hit), offer_title: hit.offer_title, offer_cost: hit.offer_cost,
+          offer_stock: hit.offer_stock, offer_price: hit.offer_price }
+      }
+
+      const intent = detectIntent(scripts.data, question)
+      const blocked = !intent || (cfg.blockedIntents || []).includes(intent.key)
+        || /退款|退货|换货|地址|投诉|差评|发票/.test(question)
+      const vars = { ...(intent?.placeholders || {}) }
+      if (product) Object.assign(vars, productVars(product))
+      const reply = intent ? fill(intent.reply, vars) : fill(scripts.data.fallback || '', vars)
+
+      const hash = createHash('sha1').update(question + '|' + (product?.goods_id || '')).digest('hex').slice(0, 12)
+      const last = cfg.last || {}
+      if (last.hash === hash && Date.now() - Number(last.at || 0) < Number(cfg.cooldownMs || 8000)) {
+        return { ok: true, duplicate: true, reply, product, intent: intent?.key || 'fallback', sent: false }
+      }
+
+      const wantSend = !!args.send && !!cfg.autoSend && !blocked
+      let sent = false
+      let sendResult = null
+      if (wantSend) {
+        sendResult = await runPy(config, ['send', reply], 110000)
+        sent = !!(sendResult && sendResult.ok)
+      }
+      cfg.last = { hash, at: Date.now(), reply, sent, question: question.slice(0, 120) }
+      saveAuto(config, cfg)
+
+      return {
+        ok: true,
+        reply,
+        intent: intent?.key || 'fallback',
+        blocked,
+        sent,
+        send_result: sendResult,
+        product,
+        question,
+        source: '商品映射表.json → 1688 货源',
+        note: cfg.autoSend ? (blocked ? '意图敏感，仅建议不自动发送' : 'autoSend 已开启') : '仅生成建议，未发送',
+      }
+    },
+  })
+
+  reg({
     name: 'cs_client_read',
     description: '读拼多多工作台客户端当前聊天窗口（截图+OCR）：返回聊天区最后几条消息。需工作台开着并停在客服聊天页。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
@@ -354,6 +591,12 @@ export function apply(ctx, rawConfig) {
       if (args.dryRun) argv.push('--dry-run')
       return await runPy(config, argv, 110000)
     },
+  })
+
+  // 自动回复轮询：默认关闭；enabled=true 后每 15 秒看一次会话
+  ctx.effect(() => {
+    const timer = setInterval(() => { autoOnce(config).catch(() => {}) }, 15000)
+    return () => clearInterval(timer)
   })
 
   ctx.logger?.info?.('pdd-cs: 客服插件已加载（数据源：工作区商品映射表）')

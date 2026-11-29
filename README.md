@@ -245,6 +245,37 @@ shop dasd/
 └─ README.md
 ```
 
+## 客服自动回复（商品信息来自 1688 映射）
+
+1. 生成映射表（PDD 商品ID → 1688 offer → 标题/价格/库存）：
+
+```bat
+python tools\build_cs_mapping.py
+```
+
+输出 `output\商品映射表.json`，默认读取 `pdd_workbench\data\goods_offer_map.json` 和 `data\product_library.json`。
+
+2. 开启自动回复（默认关闭、默认不自动发送）：
+
+```text
+cs_auto_config { "enabled": true, "autoSend": false }
+```
+
+3. 生成/发送一条回复：
+
+```text
+cs_auto_reply { "question": "这款多少钱，什么材质", "productId": "1024952494960" }
+```
+
+不传 `question` 时会读取拼多多工作台当前会话最后一条消息；`send:true` 且 `autoSend:true` 时才真正发送。
+
+安全策略：
+
+- 退款/退货/地址/投诉/发票等意图只生成建议，不自动发送；
+- 同一问题 8 秒内不重复回复；
+- 配置存 `data\自动回复配置.json`；
+- 回复中的价格/材质/厚薄来自映射的 1688 商品资料，不是硬编码。
+
 ## 下一步
 
 1. 用真实凭证联调淘宝，修正字段与权限差异。
