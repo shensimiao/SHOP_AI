@@ -27,7 +27,7 @@ def _edge_window():
     return best
 
 
-def _find_shop_checkbox(win):
+def _find_shop_checkbox(win, shop=SHOP):
     """在抽屉里找目标店铺那一行的 checkbox。"""
     try:
         texts = win.descendants(control_type="Text")
@@ -36,7 +36,7 @@ def _find_shop_checkbox(win):
     target_y = None
     for t in texts:
         try:
-            if (t.window_text() or "").strip() == SHOP:
+            if (t.window_text() or "").strip() == shop:
                 target_y = t.rectangle().top
                 break
         except Exception:
@@ -66,7 +66,7 @@ def _footer_button(win, name="立即铺货"):
     return None
 
 
-def push_one(p, win, oid: str) -> dict:
+def push_one(p, win, oid: str, shop: str = SHOP) -> dict:
     p.goto("https://detail.1688.com/offer/%s.html" % oid)
     p.wait_ready(30)
     time.sleep(4)
@@ -76,7 +76,7 @@ def push_one(p, win, oid: str) -> dict:
     p.send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": btn["x"], "y": btn["y"], "button": "left", "clickCount": 1})
     p.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": btn["x"], "y": btn["y"], "button": "left", "clickCount": 1})
     time.sleep(3)
-    cb = _find_shop_checkbox(win)
+    cb = _find_shop_checkbox(win, shop)
     if not cb:
         return {"ok": False, "step": "no-checkbox"}
     cb.toggle()
@@ -86,16 +86,18 @@ def push_one(p, win, oid: str) -> dict:
         return {"ok": False, "step": "no-footer"}
     foot.invoke()
     time.sleep(6)
-    txt = ""
+    texts = []
     try:
-        txt = win.window_text() or ""
+        texts = [(t.window_text() or "") for t in win.descendants(control_type="Text")]
     except Exception:
         pass
-    shot_ok = "铺货成功" in txt
-    return {"ok": shot_ok, "step": "submitted" if shot_ok else "submitted-unknown"}
+    ok = any("铺货成功" in x for x in texts)
+    fail = next((x for x in texts if "失败原因" in x), "")
+    return {"ok": ok, "step": "submitted" if ok else "submitted-unknown",
+            "result": "铺货成功" if ok else (fail or "unknown")}
 
 
-def push(offer_ids: list[str], port: int = 9600) -> list[dict]:
+def push(offer_ids: list[str], port: int = 9600, shop: str = SHOP) -> list[dict]:
     edge = Edge(headless=False, port=port)
     edge.start()
     p = edge.page("about:blank")
@@ -105,14 +107,17 @@ def push(offer_ids: list[str], port: int = 9600) -> list[dict]:
     out = []
     for oid in offer_ids:
         try:
-            out.append({"offer_id": oid, **push_one(p, win, oid)})
+            out.append({"offer_id": oid, **push_one(p, win, oid, shop)})
         except Exception as exc:  # noqa: BLE001
             out.append({"offer_id": oid, "ok": False, "error": str(exc)[:120]})
     return out
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    ids = sys.argv[1:]
-    print(json.dumps(push(ids), ensure_ascii=False))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shop", default=SHOP)
+    ap.add_argument("ids", nargs="+")
+    args = ap.parse_args()
+    print(json.dumps(push(args.ids, shop=args.shop), ensure_ascii=False))

@@ -1,0 +1,7 @@
+- insert:
+    - id: s1688-puhuo
+      name: '@local/s1688-puhuo'
+      config:
+        projectDir: 'C:\Users\z1137\Documents\deepseek-harness\default-workspace'
+        pythonPath: 'python'
+        shop: '神思喵情趣小店'

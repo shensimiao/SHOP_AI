@@ -1,0 +1,10 @@
+{
+  "name": "@local/s1688-puhuo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "1688 铺货插件：UIA 真实点击勾店铺并提交",
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "cordis.patch.yml"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}
