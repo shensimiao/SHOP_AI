@@ -348,6 +348,14 @@ def puhuo_one(p, hwnd: int, oid: str, cfg: dict, *, shot_dir: Path | None = None
         pass
     p.goto(f"https://detail.1688.com/offer/{oid}.html")
     time.sleep(4.0)
+    if "一键登录" in (p.text() or ""):
+        try:
+            from . import s1688_qr
+            rec["qr"] = s1688_qr.run()
+        except Exception as exc:  # noqa: BLE001
+            rec["qr_error"] = str(exc)[:120]
+        rec["step"] = "login-required"
+        return rec
     if not _js_click_apply(p):
         rec["step"] = "no-button"
         return rec
