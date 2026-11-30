@@ -14,12 +14,12 @@ function resolveConfig(raw) {
   return c
 }
 
-function runPy(config, ids, shop, timeoutMs = 1800000) {
+function runPy(config, ids, shop, platform, timeoutMs = 1800000) {
   return new Promise((resolve) => {
     let out = ''
     let err = ''
     const child = spawn(config.pythonPath || 'python',
-      ['-m', 'pdd_workbench.engine.puhuo_uia', '--shop', shop, ...ids], {
+      ['-m', 'pdd_workbench.engine.puhuo_uia', '--shop', shop, '--platform', platform, ...ids], {
         cwd: config.projectDir,
         windowsHide: true,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
@@ -53,6 +53,7 @@ export function apply(ctx, rawConfig) {
       properties: {
         offers: { type: 'string', description: '1688 offerId，多个用空格或逗号分隔' },
         shop: { type: 'string', description: '目标店铺名，默认 神思喵情趣小店' },
+        platform: { type: 'string', description: '目标平台密文面单，默认 拼多多' },
       },
       required: ['offers'],
       additionalProperties: false,
@@ -63,7 +64,8 @@ export function apply(ctx, rawConfig) {
       const ids = String(args.offers || '').split(/[\s,，]+/).map((s) => s.trim()).filter(Boolean)
       if (!ids.length) return { ok: false, error: 'offers 为空' }
       const shop = String(args.shop || config.shop)
-      return await runPy(config, ids, shop)
+      const platform = String(args.platform || '拼多多')
+      return await runPy(config, ids, shop, platform)
     },
   }))
 

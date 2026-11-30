@@ -66,10 +66,28 @@ def _footer_button(win, name="立即铺货"):
     return None
 
 
-def push_one(p, win, oid: str, shop: str = SHOP) -> dict:
+def _miwen_ok(p, platform: str = "拼多多") -> tuple[bool, str]:
+    """校验 1688 是否支持目标平台的密文面单（.od-consign-header 图标）。"""
+    try:
+        raw = p.evaluate("""(() => { const h=document.querySelector('.od-consign-header'); if(!h) return JSON.stringify({found:false,alts:[]}); const alts=[...h.querySelectorAll('img')].map(i=>(i.alt||'')); return JSON.stringify({found:true,alts}); })()""")
+        data = json.loads(raw)
+    except Exception as exc:  # noqa: BLE001
+        return False, "check-error:" + str(exc)[:60]
+    if not data.get("found"):
+        return False, "no-consign-header"
+    alts = data.get("alts") or []
+    if any(platform in a for a in alts):
+        return True, "ok"
+    return False, "platform-not-supported(" + ",".join(alts) + ")"
+
+
+def push_one(p, win, oid: str, shop: str = SHOP, platform: str = "拼多多") -> dict:
     p.goto("https://detail.1688.com/offer/%s.html" % oid)
     p.wait_ready(30)
     time.sleep(4)
+    ok_miwen, why = _miwen_ok(p, platform)
+    if not ok_miwen:
+        return {"ok": False, "step": "skip-no-miwen", "platform": platform, "reason": why}
     btn = p.evaluate("""(() => { const seen=new Set(); function walk(root){ if(!root||seen.has(root)) return null; seen.add(root); for(const el of root.querySelectorAll('*')){ const t=(el.innerText||'').trim(); if(t==='立即铺货'){ el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); if(r.width>0) return {x:r.x+r.width/2,y:r.y+r.height/2}; } if(el.shadowRoot){const g=walk(el.shadowRoot); if(g) return g;} } return null;} return walk(document);})()""")
     if not btn:
         return {"ok": False, "step": "no-button"}
@@ -97,7 +115,8 @@ def push_one(p, win, oid: str, shop: str = SHOP) -> dict:
             "result": "铺货成功" if ok else (fail or "unknown")}
 
 
-def push(offer_ids: list[str], port: int = 9600, shop: str = SHOP) -> list[dict]:
+def push(offer_ids: list[str], port: int = 9600, shop: str = SHOP,
+         platform: str = "拼多多") -> list[dict]:
     edge = Edge(headless=False, port=port)
     edge.start()
     p = edge.page("about:blank")
@@ -107,7 +126,7 @@ def push(offer_ids: list[str], port: int = 9600, shop: str = SHOP) -> list[dict]
     out = []
     for oid in offer_ids:
         try:
-            out.append({"offer_id": oid, **push_one(p, win, oid, shop)})
+            out.append({"offer_id": oid, **push_one(p, win, oid, shop, platform)})
         except Exception as exc:  # noqa: BLE001
             out.append({"offer_id": oid, "ok": False, "error": str(exc)[:120]})
     return out
@@ -118,6 +137,7 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--shop", default=SHOP)
+    ap.add_argument("--platform", default="拼多多")
     ap.add_argument("ids", nargs="+")
     args = ap.parse_args()
-    print(json.dumps(push(args.ids, shop=args.shop), ensure_ascii=False))
+    print(json.dumps(push(args.ids, shop=args.shop, platform=args.platform), ensure_ascii=False))
