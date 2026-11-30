@@ -1,0 +1,10 @@
+{
+  "name": "@local/s1688-login",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "1688 扫码登录插件：二维码自动发微信并轮询登录结果",
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "cordis.patch.yml"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}
