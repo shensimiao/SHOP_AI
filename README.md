@@ -289,6 +289,25 @@ wechat_select_contact { "target": "喵" }        选择目标联系人
 
 选择结果写入 `pdd_workbench\data\wechat\window.json` / `target.json`，桥接下一轮轮询自动生效，无需重启。
 
+## MySQL 同步（推荐）
+
+看板作为主库，把店铺/商品/订单/售后/客服映射推到 MySQL；虚拟机客服插件从库里读，替代共享目录。
+
+```bat
+copy data\mysql.example.json data\mysql.json   :: 填 host/user/password
+python tools\mysql_sync.py --init
+python tools\mysql_sync.py --push
+python tools\mysql_sync.py --status
+```
+
+虚拟机拉取客服数据：
+
+```bat
+python tools\mysql_sync.py --pull-cs
+```
+
+看板「数据管理 → MySQL 同步」也提供「检查连接 / 立即同步」。详见 [docs/MySQL同步方案.md](docs/MySQL同步方案.md)。
+
 ## 虚拟机/独立桌面（C 方案）
 
 微信插件与客服插件抢前台时，可把客服移到虚拟机/独立桌面，商品数据用共享目录单向同步：

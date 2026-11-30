@@ -2583,6 +2583,16 @@
           </div>
         </section>
         <section class="card data-card">
+          <div class="data-ico" style="background:var(--violet-soft);color:var(--violet)">${ICONS.database}</div>
+          <h3>MySQL 同步</h3>
+          <p>把店铺、商品、订单、售后与客服映射推到 MySQL，虚拟机/独立桌面的客服插件从库里读取，替代共享目录。</p>
+          <div class="file-note" id="mysqlInfo">读取中…</div>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn" data-act="mysql-check">${ICONS.refresh} 检查连接</button>
+            <button class="btn btn-primary" data-act="mysql-sync">${ICONS.upload} 立即同步</button>
+          </div>
+        </section>
+        <section class="card data-card">
           <div class="data-ico" style="background:var(--violet-soft);color:var(--violet)">${ICONS.file}</div>
           <h3>诊断包</h3>
           <p>导出脱敏诊断包：版本、授权状态、数据量、最近操作日志、服务端错误日志。不含密码、cookie、订单明细。</p>
@@ -2606,6 +2616,7 @@
       e.target.value = "";
     });
     loadBackupInfo();
+    loadMysqlStatus();
   }
 
   /* ---------------- server backup ---------------- */
@@ -2627,6 +2638,37 @@
               <button class="btn" style="padding:4px 10px;font-size:11px" data-act="backup-restore" data-name="${esc(it.name)}">恢复</button>
             </div>`).join("") + `</div>` : "");
     }).catch(() => {});
+  }
+
+  async function loadMysqlStatus() {
+    const el = $("#mysqlInfo");
+    if (!el) return;
+    try {
+      const d = await api("/api/mysql/status");
+      if (d && d.connected) {
+        const c = d.counts || {};
+        el.innerHTML = `已连接 · 商品 ${c.sp_products || 0} · 订单 ${c.sp_orders || 0} · 售后 ${c.sp_aftersales || 0}`
+          + `<br>客服映射 ${c.sp_cs_mapping || 0} · 上次同步 ${esc(d.last_sync_at || "无")}`;
+      } else {
+        el.innerHTML = `未连接：${esc((d && d.error) || "请先配置 data/mysql.json")}`;
+      }
+    } catch (e) {
+      el.textContent = "读取失败：" + e.message;
+    }
+  }
+
+  async function syncMysql() {
+    toast("正在同步到 MySQL…");
+    try {
+      const d = await api("/api/mysql/sync", { method: "POST", body: "{}" });
+      toast("同步完成");
+      const c = d.counts || {};
+      const el = $("#mysqlInfo");
+      if (el) el.innerHTML = `同步成功 ${esc(d.at || "")} · 商品 ${c.products || 0} · 订单 ${c.orders || 0} · 映射 ${c.mapping || 0}`;
+    } catch (e) {
+      toast("同步失败：" + e.message);
+      loadMysqlStatus();
+    }
   }
 
   async function backupNow() {
@@ -3342,6 +3384,8 @@
       case "modal-close": closeModal(); break;
       case "all-alerts": showAllAlerts(); break;
       case "export-json": exportJSON(); break;
+      case "mysql-check": loadMysqlStatus(); break;
+      case "mysql-sync": syncMysql(); break;
       case "backup-now": backupNow(); break;
       case "diagnostics": exportDiagnostics(); break;
       case "backup-restore": restoreBackup(el.dataset.name || ""); break;
