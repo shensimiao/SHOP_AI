@@ -77,7 +77,24 @@ python tools\mysql_sync.py --pull-cs
 - **推荐 MySQL**：多机、跨网段、可审计；
 - 共享目录仅作备用：`tools/cs_bundle_export.py` / `import.py`。
 
-## 七、安全
+## 七、v2 表结构（2026-11 迁移）
+
+```text
+sp_shops          + platform/pdd_shop_id/status/created_at（补 3 个店）
+sp_products       保留 JSON shop_ids 过渡
+sp_product_shop   商品↔店铺多对多（481 行）
+sp_orders         + shop_id，按店铺名回填（224/224 已关联）
+sp_aftersales     + shop_id（49/49 已关联）
+sp_cs_mapping     + product_id，按 offer_id 关联商品（53 条已挂）
+sp_cs_scripts     话术按意图存储（替代 sp_kv 整段 JSON）
+sp_cs_auto_config 自动回复配置 kv
+sp_cs_inbox       客服会话消息（msg_key 去重）
+sp_cs_log         自动回复日志
+```
+
+迁移脚本：`python tools\mysql_migrate_v2.py`（可重复执行）。
+
+## 八、安全
 
 - MySQL 账号只给 `shoppulse` 库权限；
 - 密码只存本机 `data/mysql.json`，不要提交 Git；
