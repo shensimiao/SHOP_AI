@@ -286,7 +286,7 @@ async function autoOnce(config) {
         offer_stock: hit.offer_stock, offer_price: hit.offer_price }
     }
     const intent = detectIntent(scripts.data, question)
-    const blocked = !intent || (cfg.blockedIntents || []).includes(intent.key)
+    const blocked = (intent && (cfg.blockedIntents || []).includes(intent.key))
       || /退款|退货|换货|地址|投诉|差评|发票/.test(question)
     const vars = { ...(intent?.placeholders || {}) }
     if (product) Object.assign(vars, productVars(product))
