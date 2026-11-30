@@ -277,6 +277,18 @@ cs_auto_reply { "question": "这款多少钱，什么材质", "productId": "1024
 - 配置存 `data\自动回复配置.json`；
 - 回复中的价格/材质/厚薄来自映射的 1688 商品资料，不是硬编码。
 
+## 微信通道选择窗口/联系人
+
+微信监控不再写死：
+
+```text
+wechat_windows           列出当前可见窗口标题
+wechat_select_window { "title": "微信" }        选择监控窗口
+wechat_select_contact { "target": "喵" }        选择目标联系人
+```
+
+选择结果写入 `pdd_workbench\data\wechat\window.json` / `target.json`，桥接下一轮轮询自动生效，无需重启。
+
 ## 虚拟机/独立桌面（C 方案）
 
 微信插件与客服插件抢前台时，可把客服移到虚拟机/独立桌面，商品数据用共享目录单向同步：

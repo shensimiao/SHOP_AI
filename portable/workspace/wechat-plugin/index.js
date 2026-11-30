@@ -11,7 +11,7 @@
  */
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 
 export const name = 'wechat-channel'
@@ -23,6 +23,8 @@ const DEFAULTS = {
   projectDir: '',
   pythonPath: 'python',
   target: 'God of Cat',
+  // 监控窗口标题；留空=读 data/wechat/window.json，再回退「微信」
+  windowTitle: '',
   pollIntervalSec: 6,
   routePath: '/wechat-channel',
   restartDelayMs: 5000,
@@ -95,6 +97,7 @@ class Bridge {
         env: {
           ...process.env,
           PYTHONIOENCODING: 'utf-8',
+          WECHAT_WINDOW_TITLE: this.config.windowTitle || '',
           // NDJSON 协议要求 stdout 干净，日志改走 stderr
           PDD_LOG_STREAM: 'stderr',
         },
@@ -585,6 +588,71 @@ export function apply(ctx, rawConfig) {
         async execute() {
           const snap = bridge.snapshot()
           return { ok: true, target: snap.target, status: snap.status }
+        },
+      }),
+    )
+
+    ctx.effect(() =>
+      tools.register({
+        name: 'wechat_windows',
+        description: '列出当前可见的窗口标题，用于选择微信监控窗口。',
+        parameters: { type: 'object', properties: {}, additionalProperties: false },
+        output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+        async execute() {
+          const titles = await new Promise((resolve) => {
+            const ps = spawn('powershell', ['-NoProfile', '-Command',
+              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle -ne '' } | ForEach-Object { $_.MainWindowTitle }"],
+              { windowsHide: true })
+            let out = ''
+            ps.stdout.on('data', (d) => { out += d.toString('utf8') })
+            ps.on('close', () => resolve([...new Set(out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))]))
+            ps.on('error', () => resolve([]))
+          })
+          return { ok: true, count: titles.length, titles }
+        },
+      }),
+    )
+
+    ctx.effect(() =>
+      tools.register({
+        name: 'wechat_select_window',
+        description: '选择微信监控窗口：把窗口标题写入 data/wechat/window.json，桥接下一轮轮询自动生效（无需重启）。',
+        parameters: {
+          type: 'object',
+          properties: { title: { type: 'string', description: '完整或部分窗口标题，例如 微信 / WeChat' } },
+          required: ['title'],
+          additionalProperties: false,
+        },
+        output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+        async execute(args) {
+          const title = String(args.title || '').trim()
+          if (!title) return { ok: false, error: 'title 不能为空' }
+          const file = path.join(config.projectDir, 'pdd_workbench', 'data', 'wechat', 'window.json')
+          mkdirSync(path.dirname(file), { recursive: true })
+          writeFileSync(file, JSON.stringify({ title, at: new Date().toISOString() }, null, 2), 'utf8')
+          return { ok: true, title, file, note: '下一轮轮询生效' }
+        },
+      }),
+    )
+
+    ctx.effect(() =>
+      tools.register({
+        name: 'wechat_select_contact',
+        description: '选择微信目标联系人：写入 data/wechat/target.json，桥接下一轮轮询/发送自动生效。',
+        parameters: {
+          type: 'object',
+          properties: { target: { type: 'string', description: '联系人备注名，例如 喵 / God of Cat' } },
+          required: ['target'],
+          additionalProperties: false,
+        },
+        output: { schema: { type: 'object' }, render: (_a, v) => json(v) },
+        async execute(args) {
+          const target = String(args.target || '').trim()
+          if (!target) return { ok: false, error: 'target 不能为空' }
+          const file = path.join(config.projectDir, 'pdd_workbench', 'data', 'wechat', 'target.json')
+          mkdirSync(path.dirname(file), { recursive: true })
+          writeFileSync(file, JSON.stringify({ target, at: new Date().toISOString() }, null, 2), 'utf8')
+          return { ok: true, target, file, note: '下一轮生效' }
         },
       }),
     )

@@ -133,6 +133,7 @@ _SINGLETON: dict = {}
 
 
 def run(target: str = "God of Cat", interval: float = 5.0) -> int:
+    target = channel.selected_target()
     # 从已有信箱末尾开始，避免重放上一次会话的旧命令
     try:
         _CMD_POS["offset"] = CMD_FILE.stat().st_size
@@ -178,6 +179,7 @@ def run(target: str = "God of Cat", interval: float = 5.0) -> int:
             if os.environ.get("WECHAT_DEBUG") == "1":
                 emit({"type": "stage", "stage": "before_find"})
             try:
+                target = channel.selected_target()
                 ev = monitor.poll_once(target)
             except Exception as e:  # noqa: BLE001
                 warn(f"poll 失败: {e}", "wechat-bridge")

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 import time
 from ctypes import wintypes
 from datetime import datetime
@@ -47,8 +48,27 @@ def _engine():
     return _ENGINE
 
 
-def find_window(title: str = "微信") -> int:
+SELECT_FILE = OUT / "window.json"
+
+
+def selected_title() -> str:
+    """监控窗口标题：环境变量 > data/wechat/window.json > 默认「微信」。"""
+    env = (os.environ.get("WECHAT_WINDOW_TITLE") or "").strip()
+    if env:
+        return env
+    try:
+        data = json.loads(SELECT_FILE.read_text(encoding="utf-8"))
+        title = str(data.get("title") or "").strip()
+        if title:
+            return title
+    except Exception:
+        pass
+    return "微信"
+
+
+def find_window(title: str | None = None) -> int:
     """找微信主窗口（带标题的那个，不是各种透明辅助窗）。"""
+    title = (title or selected_title()).strip()
     found = []
 
     @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
@@ -58,7 +78,7 @@ def find_window(title: str = "微信") -> int:
             return True
         buf = ctypes.create_unicode_buffer(n + 1)
         u32.GetWindowTextW(hwnd, buf, n + 1)
-        if buf.value != title:
+        if buf.value != title and title not in buf.value:
             return True
         # 微信会留下若干同名但已隐藏的幽灵窗口（截图全黑、尺寸更大），
         # 必须只认真实可见的那个，否则会挑到黑窗导致找不到会话。

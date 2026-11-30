@@ -5,11 +5,30 @@
 """
 from __future__ import annotations
 
+import json
+import os
 import time
 from datetime import datetime
 
 from . import monitor
 from ..core.logging import log, warn
+
+TARGET_FILE = monitor.OUT / "target.json"
+
+
+def selected_target() -> str:
+    """当前目标联系人：环境变量 > data/wechat/target.json > God of Cat。"""
+    env = (os.environ.get("WECHAT_TARGET") or "").strip()
+    if env:
+        return env
+    try:
+        data = json.loads(TARGET_FILE.read_text(encoding="utf-8"))
+        t = str(data.get("target") or "").strip()
+        if t:
+            return t
+    except Exception:
+        pass
+    return "God of Cat"
 
 # 基准布局：微信窗口 906x650 时量的坐标（旧常量就是按这个尺寸实测的）。
 # 窗口被拉大/缩小后旧常量会点偏（点到聊天区里，粘贴不上），所以统一换算。
@@ -79,7 +98,7 @@ def watch(interval: float = 5.0, target: str = "God of Cat",
     return {"rounds": rounds}
 
 
-def send(text: str, target: str = "God of Cat") -> dict:
+def send(text: str, target: str | None = None) -> dict:
     """往当前打开的会话发一条消息。
 
     两条硬性约束：
@@ -88,6 +107,8 @@ def send(text: str, target: str = "God of Cat") -> dict:
          微信的 Qt 输入框收不到 SendInput 的 Unicode 字符（输入框
          一直停在占位符状态），但粘贴能正常进去。
     """
+    target = (target or "").strip()
+    target = selected_target() if target in ("", "God of Cat") else target
     import ctypes
     from ctypes import wintypes
 
