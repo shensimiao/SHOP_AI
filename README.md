@@ -277,6 +277,15 @@ cs_auto_reply { "question": "这款多少钱，什么材质", "productId": "1024
 - 配置存 `data\自动回复配置.json`；
 - 回复中的价格/材质/厚薄来自映射的 1688 商品资料，不是硬编码。
 
+## 虚拟机/独立桌面（C 方案）
+
+微信插件与客服插件抢前台时，可把客服移到虚拟机/独立桌面，商品数据用共享目录单向同步：
+
+- 宿主机：`python tools\cs_bundle_export.py --out "D:\vm-share\cs_bundle" --interval 30`
+- 虚拟机：`python tools\cs_bundle_import.py --src "Z:\cs_bundle" --workspace "<工作区>" --interval 15`
+
+同步内容只有 `商品映射表.json`、`话术库.json`、`自动回复配置.json`，不含登录态。详见 [docs/虚拟机独立桌面方案.md](docs/虚拟机独立桌面方案.md)。
+
 ## 下一步
 
 1. 用真实凭证联调淘宝，修正字段与权限差异。
