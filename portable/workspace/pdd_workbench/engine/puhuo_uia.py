@@ -8,6 +8,7 @@ import time
 from pywinauto import Desktop
 
 from ..browser.edge import Edge
+from ..browser import human
 
 SHOP = "神思喵情趣小店"
 
@@ -84,15 +85,14 @@ def _miwen_ok(p, platform: str = "拼多多") -> tuple[bool, str]:
 def push_one(p, win, oid: str, shop: str = SHOP, platform: str = "拼多多") -> dict:
     p.goto("https://detail.1688.com/offer/%s.html" % oid)
     p.wait_ready(30)
-    time.sleep(4)
+    human.pause(3.2, 5.2)
     ok_miwen, why = _miwen_ok(p, platform)
     if not ok_miwen:
         return {"ok": False, "step": "skip-no-miwen", "platform": platform, "reason": why}
     btn = p.evaluate("""(() => { const seen=new Set(); function walk(root){ if(!root||seen.has(root)) return null; seen.add(root); for(const el of root.querySelectorAll('*')){ const t=(el.innerText||'').trim(); if(t==='立即铺货'){ el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); if(r.width>0) return {x:r.x+r.width/2,y:r.y+r.height/2}; } if(el.shadowRoot){const g=walk(el.shadowRoot); if(g) return g;} } return null;} return walk(document);})()""")
     if not btn:
         return {"ok": False, "step": "no-button"}
-    p.send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": btn["x"], "y": btn["y"], "button": "left", "clickCount": 1})
-    p.send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": btn["x"], "y": btn["y"], "button": "left", "clickCount": 1})
+    human.click(p, btn["x"], btn["y"])
     time.sleep(3)
     cb = _find_shop_checkbox(win, shop)
     if not cb:
