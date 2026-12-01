@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
+import random
 import threading
 import time
 import urllib.request
@@ -48,6 +50,8 @@ class CDP:
         self._ws = None
         self._reader: threading.Thread | None = None
         self._closed = False
+        self._mx = 0.0
+        self._my = 0.0
         self._connect()
 
     # ------------------------------------------------------------ 连接
@@ -124,10 +128,41 @@ class CDP:
     def on(self, event: str, handler: Callable[[dict], None]) -> None:
         self._handlers.setdefault(event, []).append(handler)
 
+
+    def _human_move(self, x: float, y: float, steps: int | None = None) -> None:
+        """按下前先走一段贝塞尔轨迹，模拟真人移动。"""
+        if steps is None:
+            steps = random.randint(14, 26)
+        sx, sy = self._mx, self._my
+        if abs(x - sx) < 2 and abs(y - sy) < 2:
+            self._mx, self._my = x, y
+            return
+        c1 = (sx + (x - sx) * random.uniform(0.15, 0.45) + random.randint(-30, 30),
+              sy + (y - sy) * random.uniform(0.0, 0.2) + random.randint(-30, 30))
+        c2 = (sx + (x - sx) * random.uniform(0.55, 0.85) + random.randint(-30, 30),
+              sy + (y - sy) * random.uniform(0.8, 1.0) + random.randint(-30, 30))
+        for i in range(1, steps + 1):
+            t = i / steps
+            e = t * t * (3 - 2 * t)
+            u = 1 - e
+            px = u ** 3 * sx + 3 * u ** 2 * e * c1[0] + 3 * u * e ** 2 * c2[0] + e ** 3 * x
+            py = u ** 3 * sy + 3 * u ** 2 * e * c1[1] + 3 * u * e ** 2 * c2[1] + e ** 3 * y
+            self.send("Input.dispatchMouseEvent",
+                      {"type": "mouseMoved", "x": int(px), "y": int(py), "buttons": 0})
+            time.sleep(random.uniform(0.004, 0.014))
+        self._mx, self._my = x, y
+
     def send(self, method: str, params: dict | None = None,
              timeout: float | None = None) -> Any:
         """同步调用并返回 result；出错抛 CDPError。"""
         timeout = timeout if timeout is not None else self.timeout
+        if method == "Input.dispatchMouseEvent" and params:
+            t = params.get("type")
+            if t == "mousePressed":
+                self._human_move(float(params.get("x", 0)), float(params.get("y", 0)))
+                time.sleep(random.uniform(0.03, 0.09))
+            elif t == "mouseReleased":
+                time.sleep(random.uniform(0.04, 0.12))
         mid = next(self._id)
         slot = {"evt": threading.Event(), "resp": None}
         with self._lock:
