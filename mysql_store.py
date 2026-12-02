@@ -249,6 +249,28 @@ def pull_cs_bundle() -> dict:
     return {"ok": True, "mapping": len(rows), "kv": list(kv)}
 
 
+def list_aftersale_map(limit: int = 200) -> dict:
+    """售后订单映射库：以发货订单号为 key。"""
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT ship_order_sn,pdd_order_sn,shop_id,order_1688,aftersale_no,"
+                        "return_express,refund_amount,status,updated_at FROM sp_aftersale_map "
+                        "ORDER BY updated_at DESC LIMIT %s", (int(limit),))
+            rows = cur.fetchall()
+        out = []
+        for r in rows:
+            r = dict(r)
+            if r.get("refund_amount") is not None:
+                r["refund_amount"] = float(r["refund_amount"])
+            if r.get("updated_at") is not None:
+                r["updated_at"] = str(r["updated_at"])
+            out.append(r)
+        return {"ok": True, "count": len(out), "rows": out}
+    finally:
+        conn.close()
+
+
 def status() -> dict:
     try:
         conn = connect()

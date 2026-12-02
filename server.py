@@ -19,6 +19,7 @@ import auth
 import updater
 import diagnostics
 import reports
+import mysql_store
 import inventory
 import purchasing
 import tickets
@@ -154,6 +155,13 @@ class Handler(SimpleHTTPRequestHandler):
                 self._ok(engine.load_product_library())
             elif path == "/api/shops":
                 self._ok(engine.load_shop_library())
+            elif path == "/api/aftersale-map":
+                try:
+                    self._ok(mysql_store.list_aftersale_map())
+                except Exception as exc:  # noqa: BLE001
+                    self._fail("映射库读取失败：" + str(exc)[:200], 400)
+            elif path == "/api/mysql/status":
+                self._ok(mysql_store.status())
             elif path == "/api/inventory":
                 self._ok({"items": inventory.list_items(q.get("q") or "",
                                                         q.get("low") in ("1", "true")),
@@ -377,6 +385,35 @@ class Handler(SimpleHTTPRequestHandler):
                     self._ok(res)
                 except (ValueError, TypeError) as exc:
                     self._fail(str(exc), 400)
+                return
+            if path == "/api/mysql/sync":
+                try:
+                    res = mysql_store.push_all()
+                    if user:
+                        auth.audit(user, "mysql.sync", str(res.get("counts", {})))
+                    self._ok(res)
+                except Exception as exc:  # noqa: BLE001
+                    self._fail("MySQL 同步失败：" + str(exc)[:300], 400)
+                return
+            if path == "/api/mysql/config":
+                cfg_file = os.path.join(ROOT, "data", "mysql.json")
+                old = {}
+                try:
+                    if os.path.exists(cfg_file):
+                        with open(cfg_file, encoding="utf-8") as f:
+                            old = json.load(f)
+                except Exception:  # noqa: BLE001
+                    old = {}
+                for k in ("host", "port", "user", "database", "charset"):
+                    if body.get(k) not in (None, ""):
+                        old[k] = body[k]
+                if body.get("password"):
+                    old["password"] = body["password"]
+                with open(cfg_file, "w", encoding="utf-8") as f:
+                    json.dump(old, f, ensure_ascii=False, indent=2)
+                safe = {k: v for k, v in old.items() if k != "password"}
+                safe["password_set"] = bool(old.get("password"))
+                self._ok({"saved": True, "config": safe})
                 return
             if path == "/api/backup":
                 self._ok(store.backup())
