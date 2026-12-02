@@ -271,6 +271,35 @@ def list_aftersale_map(limit: int = 200) -> dict:
         conn.close()
 
 
+def list_orders(platform: str | None = None, limit: int = 200) -> dict:
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            sql = ("SELECT id,shop_id,platform_code,platform_order_sn,status,platform_status,"
+                   "amount,pay_amount,freight,discount,created_at,ship_time "
+                   "FROM sp_orders_v3")
+            args = []
+            if platform:
+                sql += " WHERE platform_code=%s"
+                args.append(platform)
+            sql += " ORDER BY created_at DESC LIMIT %s"
+            args.append(int(limit))
+            cur.execute(sql, args)
+            rows = []
+            for r in cur.fetchall():
+                r = dict(r)
+                for k in ("amount", "pay_amount", "freight", "discount"):
+                    if r.get(k) is not None:
+                        r[k] = float(r[k])
+                for k in ("created_at", "ship_time"):
+                    if r.get(k) is not None:
+                        r[k] = str(r[k])
+                rows.append(r)
+        return {"ok": True, "platform": platform or "all", "count": len(rows), "rows": rows}
+    finally:
+        conn.close()
+
+
 def status() -> dict:
     try:
         conn = connect()
