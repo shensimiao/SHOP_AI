@@ -300,6 +300,26 @@ def list_orders(platform: str | None = None, limit: int = 200) -> dict:
         conn.close()
 
 
+def list_refunds(limit: int = 200) -> dict:
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id,order_id,aftersale_no,type,amount,status,reason,updated_at "
+                        "FROM sp_order_refunds ORDER BY updated_at DESC LIMIT %s", (int(limit),))
+            rows = []
+            for r in cur.fetchall():
+                r = dict(r)
+                for k in ("amount",):
+                    if r.get(k) is not None:
+                        r[k] = float(r[k])
+                if r.get("updated_at") is not None:
+                    r["updated_at"] = str(r["updated_at"])
+                rows.append(r)
+        return {"ok": True, "count": len(rows), "rows": rows}
+    finally:
+        conn.close()
+
+
 def status() -> dict:
     try:
         conn = connect()

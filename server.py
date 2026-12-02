@@ -155,6 +155,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self._ok(engine.load_product_library())
             elif path == "/api/shops":
                 self._ok(engine.load_shop_library())
+            elif path == "/api/refunds":
+                try:
+                    self._ok(mysql_store.list_refunds())
+                except Exception as exc:  # noqa: BLE001
+                    self._fail("退款读取失败：" + str(exc)[:200], 400)
             elif path == "/api/orders-multi":
                 platform = (q.get("platform") or "").strip() or None
                 try:
